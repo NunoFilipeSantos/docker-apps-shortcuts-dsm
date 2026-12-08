@@ -1,0 +1,31 @@
+#!/bin/sh
+# Runs as the package's own user (see conf/privilege).
+PKG=DockerApps
+DEST="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+PID="$VAR/dockerapps.pid"
+
+running() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+
+case "$1" in
+  start)
+    running && exit 0
+    mkdir -p "$VAR"
+    SYNOPKG_PKGDEST="$DEST" SYNOPKG_PKGVAR="$VAR" nohup /usr/bin/python3 "$DEST/bin/dockerapps.py" daemon >>"$VAR/dockerapps.out" 2>&1 &
+    echo $! > "$PID"
+    exit 0
+    ;;
+  stop)
+    if running; then kill "$(cat "$PID")"; sleep 1; fi
+    rm -f "$PID"
+    exit 0
+    ;;
+  status)
+    running && exit 0 || exit 3
+    ;;
+  log)
+    echo "$VAR/dockerapps.log"
+    exit 0
+    ;;
+esac
+exit 0

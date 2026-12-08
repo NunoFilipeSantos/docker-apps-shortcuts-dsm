@@ -1,0 +1,6 @@
+#!/bin/sh
+chmod 755 "$SYNOPKG_PKGDEST/ui/index.cgi" "$SYNOPKG_PKGDEST/bin/dockerapps.py" 2>/dev/null
+if [ ! -w /var/run/docker.sock ] && [ -n "$SYNOPKG_TEMP_LOGFILE" ]; then
+  echo "One more step: Docker Apps Shortcuts needs to read your containers. Sign in over SSH as an administrator and run: sudo /usr/syno/sbin/synogroup --memberadd docker DockerApps . Then stop and run Docker Apps Shortcuts in Package Center." > "$SYNOPKG_TEMP_LOGFILE"
+fi
+exit 0

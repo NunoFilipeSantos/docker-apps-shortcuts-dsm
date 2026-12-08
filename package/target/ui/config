@@ -1,0 +1,16 @@
+{
+ ".url": {
+  "SYNO.SDS.DockerApps.Settings": {
+   "allUsers": false,
+   "appWindow": "SYNO.SDS.DockerApps.Settings",
+   "desc": "Choose how Docker app shortcuts are kept up to date",
+   "grantPrivilege": "local",
+   "height": 640,
+   "icon": "images/app_{0}.png",
+   "title": "Docker Apps Shortcuts",
+   "type": "legacy",
+   "url": "/webman/3rdparty/DockerApps/index.cgi",
+   "width": 720
+  }
+ }
+}
