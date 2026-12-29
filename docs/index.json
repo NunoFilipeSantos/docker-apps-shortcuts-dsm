@@ -2,15 +2,15 @@
  "packages": [
   {
    "package": "DockerApps",
-   "version": "2.1.0-0001",
+   "version": "2.2.0-0002",
    "dname": "Docker Apps Shortcuts",
    "desc": "Adds a main-menu shortcut, with its icon, for every web app running in Container Manager and for other web addresses you add, and keeps the list up to date. Open Docker Apps Shortcuts to choose what it shows.",
    "price": 0,
    "download_count": 0,
    "recent_download_count": 0,
-   "link": "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/spk/DockerApps-2.1.0-0001.spk",
+   "link": "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/spk/DockerApps-2.2.0-0002.spk",
    "size": 51200,
-   "md5": "d4d2558e85e10c23bd238f0b2661e9b2",
+   "md5": "d9edf9798cb05440a70e338d41ae657f",
    "thumbnail": [
     "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/icon_64.png",
     "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/icon_256.png"
@@ -34,7 +34,7 @@
    "distributor": "dsm-docker-apps contributors",
    "distributor_url": "https://github.com/NunoFilipeSantos/docker-apps-shortcuts-dsm",
    "support_url": "https://github.com/NunoFilipeSantos/docker-apps-shortcuts-dsm/issues",
-   "changelog": "Shortcuts to other web services, and a tick to show or hide each service.",
+   "changelog": "The settings now open in a DSM window instead of a new browser tab.",
    "thirdparty": true,
    "category": 0,
    "subcategory": 0,

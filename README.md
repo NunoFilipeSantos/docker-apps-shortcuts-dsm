@@ -99,7 +99,7 @@ DSM caches its main menu and normally rebuilds it only when a package starts or 
 ## Build
 
 ```bash
-./build.sh            # writes dist/DockerApps-2.2.0-0001.spk
+./build.sh            # writes dist/DockerApps-2.2.0-0002.spk
 ./build.sh 2.3.0-0001 # a specific version
 ```
 
