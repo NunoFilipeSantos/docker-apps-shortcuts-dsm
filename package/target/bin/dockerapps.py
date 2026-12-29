@@ -34,6 +34,7 @@ LOG = os.path.join(VAR, "dockerapps.log")
 DOCKER_SOCK = "/var/run/docker.sock"
 PREFIX = "SYNO.SDS.DockerShortcuts."
 SETTINGS_APP = "SYNO.SDS.DockerApps.Settings"
+SETTINGS_WINDOW = "SYNO.SDS.DockerApps.MainWindow"
 SIZES = (16, 24, 32, 48, 64, 72, 128, 256)
 
 DEFAULTS = {
@@ -337,11 +338,14 @@ def prune_icons(keys):
 
 # ------------------------------------------------------------------ refresh
 def settings_app():
+    """The settings window, opened inside DSM by ui/dockerapps.js."""
     return {
-        "type": "legacy", "title": "Docker Apps Shortcuts", "desc": "Choose how Docker app shortcuts are kept up to date",
-        "icon": "images/app_{0}.png", "url": "/webman/3rdparty/DockerApps/index.cgi",
-        "allUsers": False, "grantPrivilege": "local", "appWindow": SETTINGS_APP,
-        "width": 720, "height": 640,
+        SETTINGS_APP: {
+            "type": "app", "title": "Docker Apps Shortcuts", "desc": "Choose how Docker app shortcuts are kept up to date",
+            "icon": "images/app_{0}.png", "allowMultiInstance": False,
+            "allUsers": False, "grantPrivilege": "local", "depend": [],
+        },
+        SETTINGS_WINDOW: {"type": "lib", "title": "Docker Apps Shortcuts", "icon": "images/app_{0}.png", "depend": []},
     }
 
 
@@ -359,7 +363,7 @@ def refresh(reason):
             apps = previous_containers()
         apps.update(web_services(settings))
         hidden = set(settings["hidden"])
-        cfg = {".url": {SETTINGS_APP: settings_app()}}
+        cfg = {"dockerapps.js": settings_app(), ".url": {}}
         for key, a in sorted(apps.items()):
             icon = ensure_icon(key, a, settings)  # hidden ones too: the settings window shows it
             if key not in hidden:

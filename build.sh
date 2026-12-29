@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build DockerApps-<version>.spk from ./package. Needs only sh and tar.
 set -e
-VERSION="${1:-2.1.0-0001}"
+VERSION="${1:-2.2.0-0001}"
 cd "$(dirname "$0")"
 OUT="$PWD/dist"; WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

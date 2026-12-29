@@ -11,7 +11,7 @@ Start a container with a web interface (Home Assistant, Nextcloud, Grafana, …)
 - **Automatic:** finds running containers and their published web ports, including containers that share another container's network (for example behind a VPN container) and containers on the host network.
 - **Other web services:** add any `http://` or `https://` address with a name and an icon.
 - **Your choice:** untick a service to keep it out of the menu, and tick it to bring it back.
-- **Configurable:** a **Docker Apps Shortcuts** window in the main menu lets you choose:
+- **Configurable:** a **Docker Apps Shortcuts** app in the main menu opens as a DSM window and lets you choose:
   - how often it checks, from every 5 minutes to once a week
   - whether DSM's menu picks up changes right away
   - instant updates when a container starts or stops
@@ -99,8 +99,8 @@ DSM caches its main menu and normally rebuilds it only when a package starts or 
 ## Build
 
 ```bash
-./build.sh            # writes dist/DockerApps-2.1.0-0001.spk
-./build.sh 2.2.0-0001 # a specific version
+./build.sh            # writes dist/DockerApps-2.2.0-0001.spk
+./build.sh 2.3.0-0001 # a specific version
 ```
 
 Only `sh` and `tar` are needed.
