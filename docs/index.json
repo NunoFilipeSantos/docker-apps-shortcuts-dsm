@@ -1,0 +1,51 @@
+{
+ "packages": [
+  {
+   "package": "DockerApps",
+   "version": "2.1.0-0001",
+   "dname": "Docker Apps Shortcuts",
+   "desc": "Adds a main-menu shortcut, with its icon, for every web app running in Container Manager and for other web addresses you add, and keeps the list up to date. Open Docker Apps Shortcuts to choose what it shows.",
+   "price": 0,
+   "download_count": 0,
+   "recent_download_count": 0,
+   "link": "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/spk/DockerApps-2.1.0-0001.spk",
+   "size": 51200,
+   "md5": "d4d2558e85e10c23bd238f0b2661e9b2",
+   "thumbnail": [
+    "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/icon_64.png",
+    "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/icon_256.png"
+   ],
+   "thumbnail_retina": [
+    "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/icon_256.png"
+   ],
+   "snapshot": [
+    "https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/settings.png"
+   ],
+   "qinst": true,
+   "qstart": true,
+   "qupgrade": true,
+   "depsers": null,
+   "deppkgs": null,
+   "conflictpkgs": null,
+   "start": true,
+   "startable": "yes",
+   "maintainer": "dsm-docker-apps contributors",
+   "maintainer_url": "https://github.com/NunoFilipeSantos/docker-apps-shortcuts-dsm",
+   "distributor": "dsm-docker-apps contributors",
+   "distributor_url": "https://github.com/NunoFilipeSantos/docker-apps-shortcuts-dsm",
+   "support_url": "https://github.com/NunoFilipeSantos/docker-apps-shortcuts-dsm/issues",
+   "changelog": "Shortcuts to other web services, and a tick to show or hide each service.",
+   "thirdparty": true,
+   "category": 0,
+   "subcategory": 0,
+   "type": 0,
+   "silent_install": false,
+   "silent_uninstall": false,
+   "silent_upgrade": true,
+   "auto_upgrade_from": null,
+   "os_min_ver": "7.0-40000",
+   "firmware": "7.0-40000",
+   "beta": false
+  }
+ ]
+}

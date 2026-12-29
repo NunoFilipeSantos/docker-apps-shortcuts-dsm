@@ -24,8 +24,15 @@ Start a container with a web interface (Home Assistant, Nextcloud, Grafana, …)
 
 ## Install
 
-1. Download `DockerApps-<version>.spk` from Releases, or build it (see below).
-2. In DSM, open **Package Center → Manual Install** and choose the file. DSM warns that the package is from a third party. Accept to continue.
+1. In DSM, open **Package Center → Settings → Package Sources**, choose **Add**, and enter any name and this address:
+
+   ```
+   https://nunofilipesantos.github.io/docker-apps-shortcuts-dsm/index.json
+   ```
+
+2. Open **Community** in Package Center and install **Docker Apps Shortcuts**. DSM warns that the package is from a third party. Accept to continue. New versions show up there as updates.
+
+   To install by hand instead, download `DockerApps-<version>.spk` from Releases and use **Package Center → Manual Install**.
 3. Let the package see your containers. Its service runs as the unprivileged user `DockerApps`, which must be in the `docker` group. Sign in over SSH as an administrator and run this once:
 
    ```bash
@@ -97,6 +104,8 @@ DSM caches its main menu and normally rebuilds it only when a package starts or 
 ```
 
 Only `sh` and `tar` are needed.
+
+To publish a version in the package source, run `./source.py dist/DockerApps-<version>.spk "What changed"`, then commit and push `docs/`. GitHub Pages serves it.
 
 ## Uninstall
 
