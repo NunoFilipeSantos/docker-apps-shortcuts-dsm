@@ -42,6 +42,8 @@ Open **Docker Apps Shortcuts**, choose **Add web service**, and enter a name and
 
 A web service always opens the exact address you enter, while container shortcuts use whatever host name you opened DSM with. The address must work from the device you are browsing on. Don't put passwords in it.
 
+If a new shortcut doesn't appear, reload the whole DSM page and look in the main menu. If it still isn't there, stop and run the package in Package Center.
+
 ## Showing and hiding services
 
 Every service in the list has a tick. Untick it and save, and its shortcut leaves the main menu, but the service stays in the list so you can turn it back on. New containers start ticked. The choice follows the container's name, so it is kept while the container is stopped or updated.
@@ -106,7 +108,7 @@ sudo /usr/syno/sbin/synogroup --memberdel docker DockerApps
 
 ## Security
 
-Members of the `docker` group can control Docker, which is effectively full control of the NAS. The package reads container information and, if enabled, starts a short-lived helper container to clear DSM's menu cache, but you are trusting its code with that access. Read `package/target/bin/dockerapps.py` before installing. The settings window checks that you are a DSM administrator.
+Members of the `docker` group can control Docker, which is effectively full control of the NAS. The package reads container information and, if enabled, starts a short-lived helper container to clear DSM's menu cache, but you are trusting its code with that access. Read `package/target/bin/dockerapps.py` before installing. The settings window checks that you are a DSM administrator. The shortcut list itself (names, ports and web service addresses) is a file that DSM serves without a sign-in, so anyone who can reach your DSM address can read it.
 
 ## License
 
