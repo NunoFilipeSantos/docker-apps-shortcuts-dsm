@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build DockerApps-<version>.spk from ./package. Needs only sh and tar.
 set -e
-VERSION="${1:-2.0.1-0001}"
+VERSION="${1:-2.1.0-0001}"
 cd "$(dirname "$0")"
 OUT="$PWD/dist"; WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -18,7 +18,7 @@ version="$VERSION"
 os_min_ver="7.0-40000"
 arch="noarch"
 displayname="Docker Apps Shortcuts"
-description="Adds a main-menu shortcut, with its icon, for every web app running in Container Manager, and keeps the list up to date. Open Docker Apps Shortcuts to choose how often it checks."
+description="Adds a main-menu shortcut, with its icon, for every web app running in Container Manager and for other web addresses you add, and keeps the list up to date. Open Docker Apps Shortcuts to choose what it shows."
 maintainer="dsm-docker-apps contributors"
 dsmuidir="ui"
 dsmappname="SYNO.SDS.DockerApps.Settings"

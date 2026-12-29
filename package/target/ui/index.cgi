@@ -8,6 +8,7 @@ POST index.cgi?action=refresh  refresh now
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
@@ -19,7 +20,7 @@ STATUS = os.path.join(VAR, "status.json")
 TRIGGER = os.path.join(VAR, "refresh-now")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, f"/var/packages/{PKG}/target/bin")
-from dockerapps import DEFAULTS, load_settings  # noqa: E402
+from dockerapps import DEFAULTS, clean_web_services, load_settings, settings_rev  # noqa: E402
 
 
 def reply(body, status="200 OK", ctype="application/json"):
@@ -66,6 +67,14 @@ def clean(raw):
     if "exclude" in raw:
         items = raw["exclude"] if isinstance(raw["exclude"], list) else str(raw["exclude"]).replace("\n", ",").split(",")
         s["exclude"] = sorted({i.strip() for i in items if i.strip()})
+    if "hidden" in raw:
+        if not isinstance(raw["hidden"], list):
+            raise ValueError("The hidden services must be a list.")
+        s["hidden"] = sorted({str(k) for k in raw["hidden"] if re.fullmatch(r"\w{1,200}", str(k), re.ASCII)})
+    if "web_services" in raw:
+        s["web_services"] = clean_web_services(raw["web_services"])
+        ids = {"web_" + w["id"] for w in s["web_services"]}  # forget ticks of removed web services
+        s["hidden"] = [k for k in s["hidden"] if not re.fullmatch(r"web_[0-9a-f]{12}", k) or k in ids]
     if "icon_url" in raw:
         url = str(raw["icon_url"]).strip() or DEFAULTS["icon_url"]
         if not url.startswith("https://") or "{}" not in url:
@@ -95,10 +104,12 @@ def main():
 
     if os.environ.get("REQUEST_METHOD") != "POST":
         reply({"error": "Use POST."}, "405 Method Not Allowed")
-    raw = sys.stdin.buffer.read(min(int(os.environ.get("CONTENT_LENGTH") or 0), 65536))  # always read the body
+    raw = sys.stdin.buffer.read(min(int(os.environ.get("CONTENT_LENGTH") or 0), 262144))  # always read the body
     if action == "save":
         try:
             body = json.loads(raw.decode() or "{}")
+            if not isinstance(body, dict):
+                raise ValueError("Unexpected settings.")
             s = clean(body)
         except (ValueError, TypeError) as e:
             reply({"error": str(e)}, "400 Bad Request")
@@ -107,7 +118,7 @@ def main():
             json.dump(s, f, indent=1)
         os.replace(tmp, SETTINGS)
         open(TRIGGER, "w").close()
-        reply({"ok": True, "settings": s})
+        reply({"ok": True, "settings": s, "rev": settings_rev()})
     if action == "refresh":
         open(TRIGGER, "w").close()
         reply({"ok": True})

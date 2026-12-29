@@ -32,6 +32,12 @@
   th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
   th { color: var(--muted); font-weight: 600; font-size: 12px; }
   td img { width: 20px; height: 20px; vertical-align: middle; margin-right: 6px; }
+  td { overflow-wrap: anywhere; }
+  th.tick { width: 44px; }
+  td.act { white-space: nowrap; text-align: right; }
+  tr.off td:nth-child(2), tr.off td:nth-child(3) { opacity: .5; }
+  .link { border: 0; background: none; padding: 2px 4px; color: #0069d9; font-weight: 400; }
+  #webForm { margin-top: 12px; border-top: 1px solid var(--line); }
   .empty { color: var(--muted); padding: 8px 0; }
   [hidden] { display: none !important; }
 </style>
@@ -39,7 +45,7 @@
 <body>
 <main>
   <h1>Docker Apps Shortcuts</h1>
-  <p class="sub">Shortcuts in the main menu for the web apps running in Container Manager.</p>
+  <p class="sub">Shortcuts in the main menu for the web apps running in Container Manager and other web services.</p>
 
   <div class="notice" id="noaccess" hidden>
     Docker Apps Shortcuts can't see your containers yet. Its service runs as the user <b id="pkguser">DockerApps</b>, which needs to be in the
@@ -50,6 +56,39 @@
   <div class="notice err" id="fatal" hidden></div>
 
   <form id="f" hidden>
+    <section>
+      <h2>Services</h2>
+      <p class="hint" style="margin-top:0">Untick a service to keep it out of the main menu. Changes apply when you save.</p>
+      <table id="apps"><thead><tr><th class="tick">Show</th><th>Service</th><th>Opens</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="empty" id="none" hidden>No services found yet.</div>
+      <p id="last" class="hint"></p>
+      <button type="button" id="addWeb">Add web service</button>
+      <div id="webForm" hidden>
+        <div class="row">
+          <label for="webTitle">Name</label>
+          <input type="text" id="webTitle" maxlength="60" placeholder="Remote desktop">
+        </div>
+        <div class="row">
+          <label for="webUrl">Address</label>
+          <div>
+            <input type="text" id="webUrl" spellcheck="false" autocapitalize="off" placeholder="https://192.168.1.10:6080/">
+            <div class="hint">Any web page your browser can open, on this network or elsewhere.</div>
+          </div>
+        </div>
+        <div class="row">
+          <label for="webIcon">Icon (optional)</label>
+          <div>
+            <input type="text" id="webIcon" spellcheck="false" autocapitalize="off" placeholder="novnc">
+            <div class="hint">A name from the icon source, or the https:// address of a PNG. When empty, the service's name is used.</div>
+          </div>
+        </div>
+        <div class="row">
+          <span></span>
+          <div><button type="button" id="webOk">Add</button> <button type="button" id="webCancel">Cancel</button> <span class="err" id="webErr" role="alert"></span></div>
+        </div>
+      </div>
+    </section>
+
     <section>
       <h2>Updates</h2>
       <div class="row">
@@ -86,13 +125,13 @@
       <div class="row">
         <label>Who sees them</label>
         <label class="check"><input type="checkbox" id="all_users">
-          <span>All users<div class="hint">When off, only administrators see the Docker app shortcuts.</div></span></label>
+          <span>All users<div class="hint">When off, only administrators see the shortcuts.</div></span></label>
       </div>
       <div class="row">
         <label for="exclude">Never show</label>
         <div>
           <textarea id="exclude" placeholder="watchtower, gluetun"></textarea>
-          <div class="hint">Container or image names, separated by commas. You can also add the label <code>dsm.shortcut=false</code> to a container.</div>
+          <div class="hint">Container or image names, separated by commas. These are left out of the list above too. You can also add the label <code>dsm.shortcut=false</code> to a container.</div>
         </div>
       </div>
       <div class="row">
@@ -113,16 +152,9 @@
         <label for="icon_url">Icon address</label>
         <div>
           <input type="text" id="icon_url" spellcheck="false">
-          <div class="hint"><code>{}</code> is replaced by the icon name, such as <code>radarr</code>. <a href="#" id="resetIcon">Use the default</a></div>
+          <div class="hint"><code>{}</code> is replaced by the icon name, such as <code>nextcloud</code>. <a href="#" id="resetIcon">Use the default</a></div>
         </div>
       </div>
-    </section>
-
-    <section>
-      <h2>Status</h2>
-      <p id="last" class="hint" style="margin-top:0"></p>
-      <table id="apps"><thead><tr><th>App</th><th>Container</th><th>Port</th></tr></thead><tbody></tbody></table>
-      <div class="empty" id="none" hidden>No web apps found yet.</div>
     </section>
   </form>
 </main>
@@ -137,6 +169,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let defaults = {};
+let hidden = new Set(), web = [], found = [], editing = null;  // the list as edited, saved with Save
 
 let synoToken = '';
 async function token() {
@@ -172,9 +205,38 @@ function fill(s) {
   if (![...sel.options].some(o => +o.value === s.interval_minutes)) sel.add(new Option('Every ' + s.interval_minutes + ' minutes', s.interval_minutes));
   sel.value = s.interval_minutes;
   for (const k of ['watch_events', 'all_users', 'download_icons', 'probe_unknown_ports', 'refresh_menu_cache']) $('#' + k).checked = !!s[k];
+  hidden = new Set(s.hidden || []); web = (s.web_services || []).map(w => ({ ...w })); closeWeb();
   $('#exclude').value = (s.exclude || []).join(', ');
   $('#icon_url').value = s.icon_url || '';
   $('#icon_url').disabled = !s.download_icons;
+}
+// Containers come from the last check; web services from the settings, including unsaved ones.
+function renderApps() {
+  const rows = found.filter(a => a.kind !== 'web').map(a => ({ key: a.key, title: a.title, icon: a.key, opens: a.container + ', port ' + a.port }))
+    .concat(web.map(w => ({ key: 'web_' + w.id, title: w.title, opens: w.url, web: w, icon: found.some(a => a.key === 'web_' + w.id) ? 'web_' + w.id : null })))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  $('#apps').hidden = !rows.length; $('#none').hidden = !!rows.length;
+  $('#apps tbody').innerHTML = rows.map(a => `<tr class="${hidden.has(a.key) ? 'off' : ''}" data-key="${esc(a.key)}">
+    <td><input type="checkbox" aria-label="Show ${esc(a.title)}" ${hidden.has(a.key) ? '' : 'checked'}></td>
+    <td><img src="${a.icon ? 'icons/' + encodeURIComponent(a.icon) + '_32.png' : 'images/fallback.png'}" alt="">${esc(a.title)}</td><td>${esc(a.opens)}</td>
+    <td class="act">${a.web ? '<button type="button" class="link" data-do="edit">Edit</button><button type="button" class="link" data-do="remove">Remove</button>' : ''}</td></tr>`).join('');
+}
+function openWeb(w) {
+  editing = w || null;
+  $('#webTitle').value = w ? w.title : ''; $('#webUrl').value = w ? w.url : ''; $('#webIcon').value = w ? w.icon || '' : '';
+  $('#webOk').textContent = w ? 'Update' : 'Add'; $('#webErr').textContent = '';
+  $('#webForm').hidden = false; $('#addWeb').hidden = true; $('#webTitle').focus();
+}
+function closeWeb() { editing = null; $('#webForm').hidden = true; $('#addWeb').hidden = false; }
+function applyWeb() {  // false when the form has a mistake
+  const title = $('#webTitle').value.trim(), url = $('#webUrl').value.trim(), icon = $('#webIcon').value.trim();
+  let ok = /^https?:\/\//i.test(url);
+  try { new URL(url); } catch (e) { ok = false; }
+  if (!title || !ok) { $('#webErr').textContent = !title ? 'Enter a name.' : 'Enter a full address that starts with http:// or https://.'; return false; }
+  if (editing) Object.assign(editing, { title, url, icon });
+  else web.push({ id: Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join(''), title, url, icon });
+  closeWeb(); renderApps(); msg('Not saved yet.');
+  return true;
 }
 function showStatus(st, access, user) {
   $('#noaccess').hidden = access;
@@ -182,9 +244,7 @@ function showStatus(st, access, user) {
   const why = { start: 'service start', manual: 'manual refresh', schedule: 'scheduled check', 'container change': 'a container started or stopped' }[st.reason] || '';
   $('#last').innerHTML = 'Last check: ' + esc(ago(st.last_run)) + (why ? ' (' + esc(why) + ')' : '')
     + (st.error ? '<br><span class="err">Problem: ' + esc(st.error) + '</span>' : '');
-  const apps = st.apps || [];
-  $('#apps').hidden = !apps.length; $('#none').hidden = !!apps.length;
-  $('#apps tbody').innerHTML = apps.map(a => `<tr><td><img src="icons/${encodeURIComponent(a.key)}_32.png" alt="">${esc(a.title)}</td><td>${esc(a.container)}</td><td>${esc(a.port)}</td></tr>`).join('');
+  found = st.apps || []; renderApps();
 }
 async function load() {
   try {
@@ -196,27 +256,45 @@ async function load() {
     $('#fatal').textContent = (await token()) ? e.message : 'Sign in to DSM, then open Docker Apps Shortcuts from the main menu.';
   }
 }
-async function poll(since) {
+async function poll(done) {
   for (let i = 0; i < 20; i++) {
     await new Promise(r => setTimeout(r, 1500));
     const j = await api('state').catch(() => null);
-    if (j && (j.status.last_run || 0) >= since) { showStatus(j.status, j.docker_access, j.package_user); return j; }
+    if (j && done(j.status)) { showStatus(j.status, j.docker_access, j.package_user); return j; }
   }
 }
 
 $('#download_icons').onchange = e => { $('#icon_url').disabled = !e.target.checked; };
 $('#resetIcon').onclick = e => { e.preventDefault(); $('#icon_url').value = defaults.icon_url || ''; };
+$('#f').onsubmit = e => e.preventDefault();
+$('#addWeb').onclick = () => openWeb();
+$('#webCancel').onclick = closeWeb;
+$('#webOk').onclick = applyWeb;
+$('#webForm').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); applyWeb(); } };
+$('#apps').onchange = e => {
+  const row = e.target.closest('tr'); if (!row) return;
+  if (e.target.checked) hidden.delete(row.dataset.key); else hidden.add(row.dataset.key);
+  row.classList.toggle('off', !e.target.checked); msg('Not saved yet.');
+};
+$('#apps').onclick = e => {
+  const what = e.target.dataset.do; if (!what) return;
+  const w = web.find(x => 'web_' + x.id === e.target.closest('tr').dataset.key);
+  if (what === 'edit') return openWeb(w);
+  web = web.filter(x => x !== w); if (editing === w) closeWeb();
+  renderApps(); msg('Not saved yet.');
+};
 $('#save').onclick = async () => {
+  if (!$('#webForm').hidden && !applyWeb()) return;  // don't lose a half-finished entry
   const body = {
     interval_minutes: +$('#interval').value, exclude: $('#exclude').value,
-    icon_url: $('#icon_url').value,
+    icon_url: $('#icon_url').value, hidden: [...hidden], web_services: web,
   };
   for (const k of ['watch_events', 'all_users', 'download_icons', 'probe_unknown_ports', 'refresh_menu_cache']) body[k] = $('#' + k).checked;
   $('#save').disabled = true; msg('Saving…');
   try {
-    const since = Math.floor(Date.now() / 1000);
-    const j = await api('save', body); fill(j.settings); msg('Saved. Updating shortcuts…');
-    await poll(since); msg('Saved. Reload DSM to see changes in the main menu.');
+    const j = await api('save', body); fill(j.settings); renderApps(); msg('Saved. Updating shortcuts…');
+    const done = await poll(st => st.settings_rev === j.rev);
+    msg(done ? 'Saved. Reload DSM to see changes in the main menu.' : 'Saved. The shortcuts will update at the next check.');
   } catch (e) { msg(e.message, true); }
   $('#save').disabled = false;
 };
@@ -224,7 +302,7 @@ $('#refresh').onclick = async () => {
   $('#refresh').disabled = true; msg('Checking containers…');
   try {
     const since = Math.floor(Date.now() / 1000);
-    await api('refresh', {}); const j = await poll(since);
+    await api('refresh', {}); const j = await poll(st => (st.last_run || 0) >= since);
     msg(j && j.status.changed ? 'Shortcuts updated. Reload DSM to see them in the main menu.' : 'Done. Nothing changed.');
   } catch (e) { msg(e.message, true); }
   $('#refresh').disabled = false;

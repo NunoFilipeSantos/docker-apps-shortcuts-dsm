@@ -1,14 +1,16 @@
 # Docker Apps Shortcuts for Synology DSM
 
-A small DSM 7 package that adds a main-menu shortcut, with a proper icon, for every web app you run in Container Manager, and keeps the list up to date by itself.
+A small DSM 7 package that adds a main-menu shortcut, with a proper icon, for every web app you run in Container Manager, and keeps the list up to date by itself. You can also add shortcuts to any other web page, such as a virtual machine's remote desktop or your router.
 
-Start a container with a web interface (Radarr, Plex, Jellyfin, Home Assistant, …) and it shows up in the DSM main menu. Stop or remove it and the shortcut goes away. Right-click any shortcut and choose **Add to desktop** to put it on the desktop.
+Start a container with a web interface (Home Assistant, Nextcloud, Grafana, …) and it shows up in the DSM main menu. Stop or remove it and the shortcut goes away. Right-click any shortcut and choose **Add to desktop** to put it on the desktop.
 
-![Settings](docs/settings.jpg)
+![Settings](docs/settings.png)
 
 ## Features
 
 - **Automatic:** finds running containers and their published web ports, including containers that share another container's network (for example behind a VPN container) and containers on the host network.
+- **Other web services:** add any `http://` or `https://` address with a name and an icon.
+- **Your choice:** untick a service to keep it out of the menu, and tick it to bring it back.
 - **Configurable:** a **Docker Apps Shortcuts** window in the main menu lets you choose:
   - how often it checks, from every 5 minutes to once a week
   - whether DSM's menu picks up changes right away
@@ -33,6 +35,18 @@ Start a container with a web interface (Radarr, Plex, Jellyfin, Home Assistant, 
 4. In Package Center, stop and run **Docker Apps Shortcuts**. Then open it from the main menu to check the settings.
 
 Requires DSM 7.0 or later with Container Manager (or Docker).
+
+## Adding a web service
+
+Open **Docker Apps Shortcuts**, choose **Add web service**, and enter a name and a full address, such as `https://192.168.1.10:6080/` for a noVNC desktop. The icon is optional: use a name from the icon source (`novnc`) or the `https://` address of a PNG. Then choose **Save** and reload DSM.
+
+A web service always opens the exact address you enter, while container shortcuts use whatever host name you opened DSM with. The address must work from the device you are browsing on. Don't put passwords in it.
+
+## Showing and hiding services
+
+Every service in the list has a tick. Untick it and save, and its shortcut leaves the main menu, but the service stays in the list so you can turn it back on. New containers start ticked. The choice follows the container's name, so it is kept while the container is stopped or updated.
+
+To leave a container out of the list entirely, add it to **Never show** or give it the label `dsm.shortcut=false`.
 
 ## Customising a container
 
@@ -67,7 +81,7 @@ DSM builds its main menu from the `config` file in each package's UI folder, and
 1. reads the running containers from the Docker socket
 2. works out the web address of each one
 3. downloads and resizes the icons into its own `ui/icons` folder
-4. rewrites `ui/config`
+4. adds your web services, leaves out anything unticked, and rewrites `ui/config`
 
 Settings live in `/var/packages/DockerApps/var/settings.json` and are kept across upgrades. Logs are in `/var/packages/DockerApps/var/dockerapps.log`.
 
@@ -76,8 +90,8 @@ DSM caches its main menu and normally rebuilds it only when a package starts or 
 ## Build
 
 ```bash
-./build.sh            # writes dist/DockerApps-2.0.1-0001.spk
-./build.sh 2.1.0-0001 # a specific version
+./build.sh            # writes dist/DockerApps-2.1.0-0001.spk
+./build.sh 2.2.0-0001 # a specific version
 ```
 
 Only `sh` and `tar` are needed.

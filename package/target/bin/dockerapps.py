@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Docker Apps Shortcuts for Synology DSM.
 
-Keeps a DSM main-menu shortcut for every web app running in Container Manager.
+Keeps a DSM main-menu shortcut for every web app running in Container Manager,
+and for any other web address added in the settings window.
 Runs as the package's own unprivileged user. Uses only the Python standard
 library and the ImageMagick `convert` that ships with DSM.
 
@@ -39,6 +40,8 @@ DEFAULTS = {
     "interval_minutes": 60,          # full refresh every N minutes
     "watch_events": True,            # also refresh right after a container starts or stops
     "exclude": ["watchtower", "gluetun"],  # container names (or image names) to never show
+    "hidden": [],                    # keys of services unticked in the settings window
+    "web_services": [],              # other web addresses: [{"id", "title", "url", "icon"}]
     "all_users": False,              # False: shortcuts only for administrators
     "download_icons": True,          # fetch icons from icon_url; False: plain coloured tiles
     "icon_url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/{}.png",
@@ -89,6 +92,46 @@ def load_settings():
         pass
     s["interval_minutes"] = max(5, min(int(s["interval_minutes"]), 7 * 24 * 60))
     return s
+
+
+def settings_rev():
+    """Changes with every save, so the settings window can tell which settings a check used."""
+    try:
+        return str(os.stat(SETTINGS).st_mtime_ns)
+    except OSError:
+        return ""
+
+
+def clean_web_services(items):
+    """Validate the web services from the settings window. Raises ValueError with a readable message."""
+    if not isinstance(items, list) or len(items) > 100:
+        raise ValueError("Web services must be a list of at most 100 entries.")
+    out, seen = [], set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Each web service needs a name and an address.")
+        title = " ".join(str(item.get("title") or "").split())[:60]
+        url = str(item.get("url") or "").strip()
+        icon = str(item.get("icon") or "").strip()
+        if not title:
+            raise ValueError("Each web service needs a name.")
+        try:
+            u = urllib.parse.urlsplit(url)
+            ok = u.scheme in ("http", "https") and bool(u.hostname) and u.port != 0
+        except ValueError:  # bad port or IPv6 address
+            ok = False
+        if not ok or len(url) > 2000 or re.search(r"[\s\x00-\x1f\x7f<>\"\\\\]", url):
+            raise ValueError(f"The address of {title} must be a full web address, such as https://192.168.1.10:8443/")
+        if u.username is not None or u.password is not None:
+            raise ValueError(f"The address of {title} must not contain a user name or password.")
+        if icon and not icon.startswith("https://") and not re.fullmatch(r"[A-Za-z0-9._-]+", icon):
+            raise ValueError(f"The icon of {title} must be an icon name or an https:// address of a PNG.")
+        sid = str(item.get("id") or "")
+        if not re.fullmatch(r"[0-9a-f]{12}", sid) or sid in seen:
+            sid = os.urandom(6).hex()  # stable from now on, so desktop shortcuts survive a rename
+        seen.add(sid)
+        out.append({"id": sid, "title": title, "url": url, "icon": icon})
+    return out
 
 
 def write_atomic(path, data, mode=0o644):
@@ -212,6 +255,35 @@ def discover(settings):
     return apps
 
 
+def web_services(settings):
+    """Shortcuts for web addresses that aren't containers, keyed apart from container names."""
+    return {"web_" + w["id"]: {
+        "kind": "web", "title": w["title"], "address": w["url"],
+        "icon": w["icon"] or re.sub(r"[^a-z0-9]+", "-", w["title"].lower()).strip("-") or "web",
+    } for w in settings["web_services"]}
+
+
+def previous_containers():
+    """Container apps from the last check, to keep their shortcuts while Docker can't be reached."""
+    try:
+        with open(STATUS) as f:
+            apps = json.load(f).get("apps") or []
+        return {a["key"]: {k: v for k, v in a.items() if k not in ("key", "enabled")}
+                for a in apps if a.get("kind") != "web"}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return {}
+
+
+def menu_entry(key, app, icon, settings):
+    entry = {"type": "url", "title": app["title"], "icon": icon, "urlTarget": "_dsc_" + key,
+             "allUsers": bool(settings["all_users"])}
+    if app.get("kind") == "web":  # a full address opens as is
+        entry.update(desc=urllib.parse.urlsplit(app["address"]).netloc, url=app["address"])
+    else:  # protocol, port and path on whatever host name DSM was opened with
+        entry.update(desc=f"{app['container']} (Docker)", protocol=app["protocol"], port=str(app["port"]), url=app["path"])
+    return entry
+
+
 # ------------------------------------------------------------------ icons
 def convert(*args):
     subprocess.run(["convert", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -274,31 +346,37 @@ def settings_app():
 
 
 def refresh(reason):
+    rev = settings_rev()  # before reading: a save in between must not look applied
     settings = load_settings()
-    status = {"last_run": int(time.time()), "reason": reason, "apps": [], "error": None,
+    status = {"settings_rev": rev, "last_run": int(time.time()), "reason": reason, "apps": [], "error": None,
               "docker_access": os.access(DOCKER_SOCK, os.R_OK | os.W_OK)}
     try:
-        apps = discover(settings)
+        try:
+            apps = discover(settings)
+        except Exception as e:  # web services don't need Docker, so carry on with them
+            status["error"] = str(e)
+            log("could not read containers:", e)
+            apps = previous_containers()
+        apps.update(web_services(settings))
+        hidden = set(settings["hidden"])
         cfg = {".url": {SETTINGS_APP: settings_app()}}
         for key, a in sorted(apps.items()):
-            cfg[".url"][PREFIX + key] = {
-                "type": "url", "title": a["title"], "desc": f"{a['container']} (Docker)",
-                "icon": ensure_icon(key, a, settings), "protocol": a["protocol"], "port": str(a["port"]),
-                "url": a["path"], "urlTarget": "_dsc_" + key, "allUsers": bool(settings["all_users"]),
-            }
+            icon = ensure_icon(key, a, settings)  # hidden ones too: the settings window shows it
+            if key not in hidden:
+                cfg[".url"][PREFIX + key] = menu_entry(key, a, icon, settings)
         prune_icons(set(apps))
         text = json.dumps(cfg, indent=1, sort_keys=True)
         path = os.path.join(UI, "config")
         old = open(path).read() if os.path.exists(path) else ""
         if text != old:
             write_atomic(path, text)
-            log("shortcuts updated:", ", ".join(f"{a['title']} ({a['port']})" for a in apps.values()) or "none")
+            log("shortcuts updated:", ", ".join(a["title"] for k, a in apps.items() if k not in hidden) or "none")
             if settings["refresh_menu_cache"]:
                 try:
                     clear_dsm_cache()
                 except Exception as e:
                     log("could not refresh DSM's menu cache:", e)
-        status["apps"] = [{"key": k, **a} for k, a in sorted(apps.items())]
+        status["apps"] = [{"key": k, "enabled": k not in hidden, **a} for k, a in sorted(apps.items())]
         status["changed"] = text != old
     except Exception as e:
         status["error"] = str(e)
